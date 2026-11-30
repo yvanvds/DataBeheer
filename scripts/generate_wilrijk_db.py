@@ -31,8 +31,10 @@ verkocht hij ze als nieuw op Tweedewiel.be onder de schuilnaam
   4. verhoor Karim                  -> de gouden tip: tel de wáárde, niet het aantal
   5. GROUP BY medewerker + HAVING
      SUM(aantal * StandardCost)     -> enkel Stef Vermeulen boekt > 5000 euro af
-  6. detail + verhoren              -> patroon: 12 topfietsen, altijd 'transportschade';
-                                       Stef beweert dat alles de schrootcontainer inging
+  6. detail + ploeg + verhoren      -> patroon: 12 topfietsen, altijd 'transportschade';
+                                       Stef werkt in de avondploeg, met teamleider Ilse
+                                       Van Hoof (issue #92); Stef beweert dat alles de
+                                       schrootcontainer inging, Ilse zag hem dozen laden
   7. zoekertjes (GROUP BY + HAVING,
      JOIN op gsm)                   -> 'wielrenner2610' verkoopt splinternieuwe
                                        fietsen; het gsm-nummer is dat van Stef
