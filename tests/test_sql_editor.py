@@ -18,7 +18,8 @@ autocomplete vult namen met hoofdletters (AdventureWorks) gewoon aan, zonder
 backticks eromheen (issue #53). De slotvragen van de Detective-lessen (SQL
 hoofdstuk 3 en 5) hebben elk een antwoordvak boven de balk "Mijn werk"; de
 antwoorden blijven bewaard en gaan mee in de download en de upload (issues
-#79 en #81).
+#79 en #81). De queries van de Detective-les van hoofdstuk 5 lopen op de site
+met de namen met hoofdletters van wilrijk.db (issue #94).
 
 Twee lagen:
 
@@ -1709,3 +1710,63 @@ def test_answers_in_a_file_for_a_page_without_answer_fields_are_reported(page, t
         "Teruggezet: cel 1. Niet teruggezet: antwoord 1 — deze pagina heeft geen antwoordvakken."
     )
     assert editor_values(page)[0] == work[0]
+
+
+# --- e2e: de namen van wilrijk.db (#94) -------------------------------------
+
+# De Detective-les van hoofdstuk 5 mengde twee schrijfwijzen: Product.ProductID
+# uit AdventureWorks naast afboekingen.product_id van Wilrijk. Nu schrijft
+# wilrijk.db alle namen met hoofdletters, zoals AdventureWorks. Op de site ziet
+# de leerling dat in het schema (en dus in de autocomplete), en de queries van
+# de les lopen met die namen, van de JOIN van stap 2 tot het "Juist!" van de
+# ontknoping.
+WILRIJK_PAGE = "chapters/SQL/05c_Detective.html"
+WILRIJK_CATALOG = {
+    "Afboekingen": ["AfboekingID", "Datum", "ProductID", "Aantal", "Reden", "MedewerkerID"],
+    "Magazijnmedewerkers": ["MedewerkerID", "Voornaam", "Achternaam", "Functie", "Ploeg", "Gsm"],
+    "Memos": ["MemoID", "Datum", "Afzender", "Onderwerp", "Tekst"],
+    "Verhoren": ["VerhoorID", "MedewerkerID", "Datum", "Tekst"],
+    "Zoekertjes": ["ZoekertjeID", "Verkoper", "Omschrijving", "Prijs", "Datum", "Gsm"],
+    "Controle": ["Verdachte", "Uitkomst"],
+}
+WILRIJK_STEP_2 = """\
+SELECT ProductCategory.Name, ROUND(SUM(Afboekingen.Aantal * Product.StandardCost), 2) AS Waarde
+FROM Afboekingen
+JOIN Product ON Afboekingen.ProductID = Product.ProductID
+JOIN ProductCategory ON Product.ProductCategoryID = ProductCategory.ProductCategoryID
+GROUP BY ProductCategory.Name
+ORDER BY Waarde DESC;"""
+WILRIJK_STEP_7C = """\
+SELECT DISTINCT Zoekertjes.Verkoper, Magazijnmedewerkers.Voornaam, Magazijnmedewerkers.Achternaam
+FROM Zoekertjes
+JOIN Magazijnmedewerkers ON Zoekertjes.Gsm = Magazijnmedewerkers.Gsm;"""
+WILRIJK_UNRAVELLING = "SELECT Uitkomst\nFROM Controle\nWHERE Verdachte = 'Stef Vermeulen';"
+
+
+def test_detective_wilrijk_runs_with_capitalised_names_on_the_site_editor(page, site_url) -> None:
+    """Issue #94: het schema van de les toont de tabellen van Wilrijk met de
+    nieuwe namen. In het vak van stap 2 loopt de JOIN op ProductID (de
+    fietsen staan bovenaan), in het vak van stap 7 vindt de JOIN op Gsm Stef
+    achter de schuilnaam, en in het vak van de ontknoping zegt de tabel
+    Controle "Juist!"."""
+    context, fresh = open_fresh(page, site_url, WILRIJK_PAGE)
+    try:
+        wait_for_catalog(fresh, "Afboekingen")
+        schema = fresh.evaluate("() => window.sqlLive.schema")
+        assert {t: schema.get(t) for t in WILRIJK_CATALOG} == WILRIJK_CATALOG, schema
+
+        step2 = run_cell(fresh, find_cell(fresh, "--- Stap 2:"), WILRIJK_STEP_2)
+        expect(step2).not_to_contain_text("Fout:")
+        expect(step2.locator("th")).to_have_text(["Name", "Waarde"])
+        expect(step2.locator("tbody tr").nth(0).locator("td").first).to_have_text("Mountain Bikes")
+        expect(step2.locator("tbody tr").nth(1).locator("td").first).to_have_text("Road Bikes")
+
+        step7 = run_cell(fresh, find_cell(fresh, "--- Stap 7a:"), WILRIJK_STEP_7C)
+        expect(step7).not_to_contain_text("Fout:")
+        expect(step7.locator("td")).to_have_text(["wielrenner2610", "Stef", "Vermeulen"])
+
+        verdict = run_cell(fresh, find_cell(fresh, "Wie pleegde de fraude?"), WILRIJK_UNRAVELLING)
+        expect(verdict).not_to_contain_text("Fout:")
+        expect(verdict.locator("td")).to_have_text(re.compile(r"^Juist! Stef Vermeulen"))
+    finally:
+        context.close()
