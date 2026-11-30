@@ -1333,11 +1333,13 @@ def test_chapter_explanations_have_no_language_slips() -> None:
 # antwoordvak (een codecel met tag sql-answer, die book/_static/sql-editors.js
 # tot een tekstvak maakt). De balk "Mijn werk" komt onder de laatste
 # interactieve cel, dus na de vakken, en de antwoorden gaan mee in "Download
-# mijn queries".
+# mijn queries". Sinds issue #94 schrijft wilrijk.db alle namen met
+# hoofdletters, zoals AdventureWorks: daar heet de tabel `Controle`.
 class Detective(NamedTuple):
     seed: Path  # de database van de les, met de tabel controle erin
     steps: int  # aantal stappen, elk met een hint
     questions: list[str]  # een stuk van elke slotvraag, in volgorde
+    controle: str  # de naam van de tabel controle, zoals in de database
 
 
 DETECTIVES = {
@@ -1349,6 +1351,7 @@ DETECTIVES = {
             "Hoe raakte hij aan dat wachtwoord",
             "in welke tabellen had hij dan moeten knoeien?",
         ],
+        "controle",
     ),
     "chapters/SQL/05c_Detective": Detective(
         BOOK / "_static" / "db" / "wilrijk.db",
@@ -1358,6 +1361,7 @@ DETECTIVES = {
             "Waarom is net daarom een samenvatting per groep (GROUP BY) het enige wapen dat werkt?",
             "Welke afspraak had deze fraude kunnen voorkomen?",
         ],
+        "Controle",
     ),
 }
 DETECTIVE_UNRAVELLING = "## De ontknoping"
@@ -1404,15 +1408,15 @@ def test_detective_mentions_table_controle_only_at_the_unravelling() -> None:
         hits = find_phrases(before, CONTROLE_TABLE)
         problems += [f"{rel}: de tabel controle staat al vóór de ontknoping: {hit}" for hit in hits]
         after = "".join(cells[start]["source"]).split(DETECTIVE_UNRAVELLING)[1]
-        if not re.search(r"\bFROM controle\b", after):
-            problems.append(f"{rel}: de ontknoping vraagt niet meer in de tabel controle")
+        if not re.search(rf"\bFROM {lesson.controle}\b", after):
+            problems.append(f"{rel}: de ontknoping vraagt niet in de tabel {lesson.controle}")
         con = sqlite3.connect(lesson.seed)
         try:
             tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         finally:
             con.close()
-        if "controle" not in tables:
-            problems.append(f"{lesson.seed.relative_to(ROOT)}: de tabel controle is weg")
+        if lesson.controle not in tables:
+            problems.append(f"{lesson.seed.relative_to(ROOT)}: de tabel {lesson.controle} is weg")
     assert not problems, "\n".join(problems)
 
 
@@ -1500,7 +1504,7 @@ def test_answer_fields_hold_text_that_lexes_as_sql() -> None:
 # Issue #92: in stap 6 van de tweede Detective-les vroeg 6b het verhoor van
 # "de teamleider van de avondploeg", terwijl de leerling nog nergens gezien had
 # dat de verdachte in de avondploeg werkt. Nu zoekt hij dat zelf uit in een
-# tussenstap: 6b zoekt in magazijnmedewerkers de ploeg van de verdachte en
+# tussenstap: 6b zoekt in Magazijnmedewerkers de ploeg van de verdachte en
 # iedereen uit die ploeg, 6c (de vroegere 6b) leest de verhoren. De les noemt de
 # avondploeg nergens: wie het woord ziet, vond het zelf in de databank. De drie
 # deelstappen staan samen in het queryvak van stap 6. De editor bewaart de
@@ -1509,7 +1513,7 @@ def test_answer_fields_hold_text_that_lexes_as_sql() -> None:
 SHIFT_LESSON = "chapters/SQL/05c_Detective"
 SHIFT_EDITORS = 8  # queryvakken (sql-live) in de les
 SHIFT_STEP = re.compile(r"^--- Stap (6\w): ?(.*)$", flags=re.MULTILINE)
-SHIFT_HINT_NAMES = ["`magazijnmedewerkers`", "`ploeg`", "`functie`", "`verhoren`"]
+SHIFT_HINT_NAMES = ["`Magazijnmedewerkers`", "`Ploeg`", "`Functie`", "`Verhoren`"]
 
 
 def test_detective_wilrijk_lets_the_student_find_the_suspects_shift() -> None:
@@ -1549,23 +1553,23 @@ def test_detective_wilrijk_lets_the_student_find_the_suspects_shift() -> None:
     con = sqlite3.connect(DETECTIVES[rel].seed)
     try:
         suspects = [r[0] for r in con.execute(
-            "SELECT afboekingen.medewerker_id FROM afboekingen"
-            " JOIN Product ON afboekingen.product_id = Product.ProductID"
-            " GROUP BY afboekingen.medewerker_id"
-            " HAVING SUM(afboekingen.aantal * Product.StandardCost) > 5000"
+            "SELECT Afboekingen.MedewerkerID FROM Afboekingen"
+            " JOIN Product ON Afboekingen.ProductID = Product.ProductID"
+            " GROUP BY Afboekingen.MedewerkerID"
+            " HAVING SUM(Afboekingen.Aantal * Product.StandardCost) > 5000"
         )]
         assert len(suspects) == 1, f"stap 5 levert {suspects} op, verwacht één verdachte"
         suspect = suspects[0]
         name, shift = con.execute(
-            "SELECT voornaam, ploeg FROM magazijnmedewerkers WHERE medewerker_id = ?", (suspect,)
+            "SELECT Voornaam, Ploeg FROM Magazijnmedewerkers WHERE MedewerkerID = ?", (suspect,)
         ).fetchone()
         leaders = [r[0] for r in con.execute(
-            "SELECT medewerker_id FROM magazijnmedewerkers WHERE ploeg = ? AND functie LIKE 'teamleider%'", (shift,)
+            "SELECT MedewerkerID FROM Magazijnmedewerkers WHERE Ploeg = ? AND Functie LIKE 'teamleider%'", (shift,)
         )]
         bosses = [r[0] for r in con.execute(
-            "SELECT medewerker_id FROM magazijnmedewerkers WHERE functie = 'magazijnverantwoordelijke'"
+            "SELECT MedewerkerID FROM Magazijnmedewerkers WHERE Functie = 'magazijnverantwoordelijke'"
         )]
-        heard = dict(con.execute("SELECT medewerker_id, tekst FROM verhoren"))
+        heard = dict(con.execute("SELECT MedewerkerID, Tekst FROM Verhoren"))
     finally:
         con.close()
     if len(leaders) != 1:
@@ -1578,6 +1582,181 @@ def test_detective_wilrijk_lets_the_student_find_the_suspects_shift() -> None:
     if leaders and name not in heard.get(leaders[0], ""):
         problems.append(f"het verhoor van de teamleider gaat niet over {name}")
     assert not problems, f"{rel}:\n" + "\n".join(problems)
+
+
+# Issue #94: wilrijk.db mengde twee naamconventies. De tabellen uit
+# AdventureWorks schrijven hun namen met hoofdletters (Product.ProductID,
+# StandardCost), de eigen tabellen van Wilrijk met kleine letters en
+# underscores (afboekingen.product_id): in de JOIN van stap 2, 5 en 6 had
+# dezelfde sleutel twee schrijfwijzen. Nu volgen alle tabellen de conventie van
+# AdventureWorks, met ID in hoofdletters; Product en ProductCategory blijven
+# zoals ze zijn. SQLite trekt zich van hoofdletters niets aan, dus de les moet
+# de namen zelf schrijven zoals ze in de databank staan: in het overzicht van
+# de database, tussen backticks, na "de tabel", in "koppel ... aan ..." en in
+# de query van de ontknoping. Een naam met underscore (product_id) werkt niet
+# meer en mag nergens in de les staan.
+WILRIJK_LESSON = "chapters/SQL/05c_Detective"
+WILRIJK_DB = DETECTIVES[WILRIJK_LESSON].seed
+WILRIJK_ADVENTUREWORKS = ["Product", "ProductCategory"]
+WILRIJK_TABLES = {
+    "Magazijnmedewerkers": ["MedewerkerID", "Voornaam", "Achternaam", "Functie", "Ploeg", "Gsm"],
+    "Afboekingen": ["AfboekingID", "Datum", "ProductID", "Aantal", "Reden", "MedewerkerID"],
+    "Memos": ["MemoID", "Datum", "Afzender", "Onderwerp", "Tekst"],
+    "Verhoren": ["VerhoorID", "MedewerkerID", "Datum", "Tekst"],
+    "Zoekertjes": ["ZoekertjeID", "Verkoper", "Omschrijving", "Prijs", "Datum", "Gsm"],
+    "Controle": ["Verdachte", "Uitkomst"],
+}
+WILRIJK_UNRAVELLING_QUERY = re.compile(r"^```\s*SQL\n(.*?)^```", flags=re.MULTILINE | re.DOTALL)
+# Waar een tekst een tabel of kolom noemt; de namen staan in groep 1.
+WILRIJK_NAME_SPOTS = [
+    r"`([^`\n]+)`",  # ook een uitdrukking, zoals `Aantal * StandardCost`
+    r"\btabel (\w+)",
+    r"\b[Kk]oppel (\w+ aan \w+)",
+    WILRIJK_UNRAVELLING_QUERY.pattern,
+]
+WILRIJK_OVERVIEW = re.compile(r"^- \*\*(\w+)\*\*\(([^)]*)\)", flags=re.MULTILINE)
+WILRIJK_CULPRIT = "Stef Vermeulen"
+
+
+def wilrijk_columns(table: str) -> list[str]:
+    con = sqlite3.connect(WILRIJK_DB)
+    try:
+        return [r[1] for r in con.execute(f"PRAGMA table_info([{table}])")]
+    finally:
+        con.close()
+
+
+def wilrijk_miscased_names(text: str) -> list[str]:
+    """Namen van tabellen en kolommen die `text` anders schrijft dan de
+    databank: met andere hoofdletters, of met een underscore."""
+    names = [*WILRIJK_ADVENTUREWORKS, *WILRIJK_TABLES]
+    names += [c for t in WILRIJK_ADVENTUREWORKS for c in wilrijk_columns(t)]
+    names += [c for columns in WILRIJK_TABLES.values() for c in columns]
+    canonical = {name.lower(): name for name in names}
+    problems = []
+    for pattern in WILRIJK_NAME_SPOTS:
+        for spot in re.findall(pattern, text, flags=re.MULTILINE | re.DOTALL):
+            for word in re.findall(r"\w+", re.sub(r"'[^']*'", "", spot)):
+                name = canonical.get(word.replace("_", "").lower())
+                if name and word != name:
+                    problems.append(f"{word} in plaats van {name}: {spot.strip()[:60]!r}")
+    return problems
+
+
+def test_detective_wilrijk_names_follow_the_adventureworks_convention() -> None:
+    """Issue #94: naast Product en ProductCategory heeft wilrijk.db precies de
+    tabellen en kolommen uit het issue, met hoofdletters en zonder
+    underscores. De foreign keys verwijzen naar die namen, en de memo noemt de
+    tabel waarin de leerling verder zoekt zoals ze heet."""
+    con = sqlite3.connect(WILRIJK_DB)
+    try:
+        tables = sorted(
+            r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%'")
+        )
+        keys = [(t, *fk[2:5]) for t in WILRIJK_TABLES for fk in con.execute(f"PRAGMA foreign_key_list([{t}])")]
+        memos = "\n".join(r[0] for r in con.execute("SELECT Tekst FROM Memos"))
+    finally:
+        con.close()
+    problems = []
+    expected = sorted([*WILRIJK_ADVENTUREWORKS, *WILRIJK_TABLES])
+    if tables != expected:
+        problems.append(f"tabellen {tables}, verwacht {expected}")
+    for table, columns in WILRIJK_TABLES.items():
+        if wilrijk_columns(table) != columns:
+            problems.append(f"{table}: kolommen {wilrijk_columns(table)}, verwacht {columns}")
+    if not keys:
+        problems.append("geen enkele foreign key")
+    for table, parent, column, parent_column in keys:
+        if column not in wilrijk_columns(table) or parent not in tables or parent_column not in wilrijk_columns(parent):
+            problems.append(f"{table}: foreign key {column} -> {parent}({parent_column}) volgt de namen niet")
+    problems += [f"memo: {hit}" for hit in wilrijk_miscased_names(memos)]
+    assert not problems, f"{WILRIJK_DB.relative_to(ROOT)}:\n" + "\n".join(problems)
+
+
+def test_detective_wilrijk_lesson_writes_names_as_in_the_database() -> None:
+    """Issue #94: het overzicht van de database toont elke tabel van Wilrijk
+    (behalve de tabel controle, die pas in de ontknoping komt) met haar
+    kolommen, zoals in de databank. Hints, opgaven en de query van de
+    ontknoping schrijven elke tabel en kolom zoals in de databank, en nergens
+    staat nog een naam met underscore."""
+    text = "\n".join("".join(c["source"]) for c in notebook_cells(WILRIJK_LESSON))
+    problems = [f"naam met underscore: {hit}" for hit in find_phrases(text, [r"\b\w+_id\b"])]
+    problems += wilrijk_miscased_names(text)
+    overview = dict(WILRIJK_OVERVIEW.findall(text))
+    for table, columns in WILRIJK_TABLES.items():
+        if table != DETECTIVES[WILRIJK_LESSON].controle and overview.get(table) != ", ".join(columns):
+            problems.append(f"het overzicht van de database toont niet **{table}**({', '.join(columns)})")
+    assert not problems, f"{WILRIJK_LESSON}:\n" + "\n".join(problems)
+
+
+def test_detective_wilrijk_story_holds_with_the_new_names() -> None:
+    """Issue #94: de queries die de les verwacht, met volledige tabelnamen
+    (issue #90) en de nieuwe namen, vertellen nog altijd hetzelfde verhaal: de
+    memo noemt de som uit stap 2, stap 3 wijst Karim aan, stap 5 Stef, in
+    stap 6b zit Stef in de avondploeg, stap 7 vindt de verkoper met 5 of meer
+    zoekertjes en via de Gsm Stef, en de query van de ontknoping (uit de les
+    zelf) zegt "Juist!" voor de dader en "Nee." voor een ander."""
+    unravelling = WILRIJK_UNRAVELLING_QUERY.search(source_of(WILRIJK_LESSON))
+    assert unravelling, f"{WILRIJK_LESSON}: geen SQL-blok in de ontknoping"
+    con = sqlite3.connect(WILRIJK_DB)
+
+    def q(sql: str) -> list[tuple]:
+        return con.execute(sql).fetchall()
+
+    try:
+        memo = q("SELECT Afzender, Onderwerp, Tekst FROM Memos WHERE Datum = '2025-10-06'")
+        total = q(
+            "SELECT ROUND(SUM(Afboekingen.Aantal * Product.StandardCost), 2) FROM Afboekingen"
+            " JOIN Product ON Afboekingen.ProductID = Product.ProductID"
+        )[0][0]
+        per_category = q(
+            "SELECT ProductCategory.Name, SUM(Afboekingen.Aantal * Product.StandardCost) AS Waarde FROM Afboekingen"
+            " JOIN Product ON Afboekingen.ProductID = Product.ProductID"
+            " JOIN ProductCategory ON Product.ProductCategoryID = ProductCategory.ProductCategoryID"
+            " GROUP BY ProductCategory.Name ORDER BY Waarde DESC"
+        )
+        many = q(
+            "SELECT Magazijnmedewerkers.Voornaam, Magazijnmedewerkers.Achternaam FROM Afboekingen"
+            " JOIN Magazijnmedewerkers ON Afboekingen.MedewerkerID = Magazijnmedewerkers.MedewerkerID"
+            " GROUP BY Afboekingen.MedewerkerID HAVING COUNT(*) >= 20"
+        )
+        worth = q(
+            "SELECT Magazijnmedewerkers.Voornaam, Magazijnmedewerkers.Achternaam FROM Afboekingen"
+            " JOIN Product ON Afboekingen.ProductID = Product.ProductID"
+            " JOIN Magazijnmedewerkers ON Afboekingen.MedewerkerID = Magazijnmedewerkers.MedewerkerID"
+            " GROUP BY Afboekingen.MedewerkerID HAVING SUM(Afboekingen.Aantal * Product.StandardCost) > 5000"
+        )
+        shift = q(
+            "SELECT Voornaam FROM Magazijnmedewerkers WHERE Ploeg ="
+            " (SELECT Ploeg FROM Magazijnmedewerkers WHERE Voornaam = 'Stef') ORDER BY MedewerkerID"
+        )
+        busy = q("SELECT Verkoper FROM Zoekertjes GROUP BY Verkoper HAVING COUNT(*) >= 5")
+        seller = q(
+            "SELECT DISTINCT Zoekertjes.Verkoper, Magazijnmedewerkers.Voornaam, Magazijnmedewerkers.Achternaam"
+            " FROM Zoekertjes JOIN Magazijnmedewerkers ON Zoekertjes.Gsm = Magazijnmedewerkers.Gsm"
+        )
+        verdict = {
+            who: q(unravelling.group(1).replace("Voornaam Achternaam", who))
+            for who in (WILRIJK_CULPRIT, "Karim Benali")
+        }
+    finally:
+        con.close()
+    problems = []
+    if total != 25773.67 or len(memo) != 1 or "25 773,67" not in memo[0][2]:
+        problems.append(f"stap 1-2: de memo {memo!r} noemt niet de som {total}")
+    if [name for name, _ in per_category[:2]] != ["Mountain Bikes", "Road Bikes"]:
+        problems.append(f"stap 2: de grootste categorieën zijn {per_category[:2]}")
+    if many != [("Karim", "Benali")]:
+        problems.append(f"stap 3: 20 of meer afboekingen: {many}")
+    if worth != [("Stef", "Vermeulen")]:
+        problems.append(f"stap 5: meer dan 5000 euro: {worth}")
+    if shift != [("Stef",), ("Peter",), ("Ilse",)]:
+        problems.append(f"stap 6b: de ploeg van Stef: {shift}")
+    if busy != [("wielrenner2610",)] or seller != [("wielrenner2610", "Stef", "Vermeulen")]:
+        problems.append(f"stap 7: verkoper {busy}, via de Gsm {seller}")
+    if not verdict[WILRIJK_CULPRIT][0][0].startswith("Juist!") or not verdict["Karim Benali"][0][0].startswith("Nee."):
+        problems.append(f"ontknoping: {verdict}")
+    assert not problems, "\n".join(problems)
 
 
 def test_competency_page_is_a_section_of_big_data_intro() -> None:

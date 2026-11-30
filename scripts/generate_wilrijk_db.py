@@ -23,25 +23,30 @@ verkocht hij ze als nieuw op Tweedewiel.be onder de schuilnaam
 'wielrenner2610'. Het spoor:
 
   1. memo van 2025-10-06            -> de afboekingen liepen volledig uit de hand
-  2. afboekingen + Product +
+  2. Afboekingen + Product +
      ProductCategory (GROUP BY)     -> de waarde zit bijna volledig bij de fietsen
   3. GROUP BY medewerker + HAVING
      COUNT(*)                       -> Karim Benali boekt het vaakst af (dwaalspoor:
                                        retour en schade is letterlijk zijn job)
   4. verhoor Karim                  -> de gouden tip: tel de wáárde, niet het aantal
   5. GROUP BY medewerker + HAVING
-     SUM(aantal * StandardCost)     -> enkel Stef Vermeulen boekt > 5000 euro af
-  6. detail + ploeg + verhoren      -> patroon: 12 topfietsen, altijd 'transportschade';
+     SUM(Aantal * StandardCost)     -> enkel Stef Vermeulen boekt > 5000 euro af
+  6. detail + Ploeg + Verhoren      -> patroon: 12 topfietsen, altijd 'transportschade';
                                        Stef werkt in de avondploeg, met teamleider Ilse
                                        Van Hoof (issue #92); Stef beweert dat alles de
                                        schrootcontainer inging, Ilse zag hem dozen laden
-  7. zoekertjes (GROUP BY + HAVING,
-     JOIN op gsm)                   -> 'wielrenner2610' verkoopt splinternieuwe
+  7. Zoekertjes (GROUP BY + HAVING,
+     JOIN op Gsm)                   -> 'wielrenner2610' verkoopt splinternieuwe
                                        fietsen; het gsm-nummer is dat van Stef
-  8. controle                       -> zelfcontrole van het eindantwoord
+  8. Controle                       -> zelfcontrole van het eindantwoord
 
 Onderaan het script staan controles (asserts) die dit hele spoor bewaken:
 elke stap moet exact het bedoelde (en enkel het bedoelde) resultaat opleveren.
+
+Alle tabellen volgen de naamconventie van AdventureWorks (issue #94): namen
+met hoofdletters en ID in hoofdletters, zodat dezelfde sleutel overal even
+heet (Afboekingen.ProductID = Product.ProductID). De queries gebruiken
+volledige tabelnamen, zonder aliassen, zoals in de les.
 """
 
 import random
@@ -63,7 +68,7 @@ MEMO_DATUM = "2025-10-06"          # de maandag waarop de memo verstuurd wordt
 # ---------------------------------------------------------------------------
 
 MEDEWERKERS = [
-    # (medewerker_id, voornaam, achternaam, functie, ploeg, gsm)
+    # (MedewerkerID, Voornaam, Achternaam, Functie, Ploeg, Gsm)
     (1, "Rita", "Goossens", "magazijnverantwoordelijke", "dagploeg", "0475 62 18 40"),
     (2, "Karim", "Benali", "medewerker retour en schade", "dagploeg", "0486 33 90 27"),
     (3, "Stef", "Vermeulen", "magazijnier", "avondploeg", "0472 58 14 96"),
@@ -139,10 +144,12 @@ def lees_catalogus():
     """Haalt de productgegevens uit de originele adventureworks.db."""
     con = sqlite3.connect(BASE_DB)
     rows = con.execute(
-        "SELECT p.ProductID, p.Name, p.StandardCost, p.ListPrice, c.Name, "
-        "       c.ParentProductCategoryID "
-        "FROM Product p "
-        "JOIN ProductCategory c ON p.ProductCategoryID = c.ProductCategoryID"
+        "SELECT Product.ProductID, Product.Name, Product.StandardCost, "
+        "       Product.ListPrice, ProductCategory.Name, "
+        "       ProductCategory.ParentProductCategoryID "
+        "FROM Product "
+        "JOIN ProductCategory "
+        "  ON Product.ProductCategoryID = ProductCategory.ProductCategoryID"
     ).fetchall()
     con.close()
     catalogus = {r[0]: {"naam": r[1], "kost": r[2], "lijstprijs": r[3],
@@ -156,7 +163,7 @@ def make_afboekingen(rng: random.Random, catalogus):
     middel = sorted(pid for pid, p in catalogus.items()
                     if 3 <= p["kost"] < 60 and p["parent"] != 1)  # geen fietsen
 
-    rows = []  # (datum, product_id, aantal, reden, medewerker_id)
+    rows = []  # (Datum, ProductID, Aantal, Reden, MedewerkerID)
 
     # Karim (retour en schade): veel afboekingen, allemaal klein spul.
     for _ in range(KARIM_AANTAL):
@@ -196,7 +203,7 @@ def make_zoekertjes(rng: random.Random, catalogus, fraude_rows):
     plus de negen verdachte zoekertjes van de dader."""
     fietsen = sorted(pid for pid, p in catalogus.items() if p["parent"] == 1)
 
-    rows = []  # (verkoper, omschrijving, prijs, datum, gsm)
+    rows = []  # (Verkoper, Omschrijving, Prijs, Datum, Gsm)
 
     # Ruis: gewone verkopers met gewone tweedehandsfietsen.
     ruis_start = date(2025, 8, 1)
@@ -249,7 +256,7 @@ def make_memos(totaal_str):
          f"{totaal_str} euro aan voorraad die werd afgeboekt wegens schade of "
          f"verlies. In een normaal kwartaal is dat twee- tot drieduizend euro. "
          f"Geen enkel ander distributiecentrum komt zelfs maar in de buurt van "
-         f"zulke cijfers. Elke afboeking staat in de tabel afboekingen, met "
+         f"zulke cijfers. Elke afboeking staat in de tabel Afboekingen, met "
          f"datum, product, aantal, reden en de medewerker die ze registreerde. "
          f"Wij verwachten tegen eind deze maand een verklaring."),
         (5, "2025-10-13", "Sandra Willems", "Bestelling kantoormateriaal",
@@ -335,66 +342,67 @@ def build_db(afboekingen, zoekertjes, verhoren, controle):
     base.close()
 
     cur.executescript("""
-    CREATE TABLE magazijnmedewerkers (
-      medewerker_id INTEGER PRIMARY KEY,
-      voornaam      TEXT NOT NULL,
-      achternaam    TEXT NOT NULL,
-      functie       TEXT NOT NULL,
-      ploeg         TEXT NOT NULL,   -- 'dagploeg' of 'avondploeg'
-      gsm           TEXT NOT NULL
+    CREATE TABLE Magazijnmedewerkers (
+      MedewerkerID INTEGER PRIMARY KEY,
+      Voornaam     TEXT NOT NULL,
+      Achternaam   TEXT NOT NULL,
+      Functie      TEXT NOT NULL,
+      Ploeg        TEXT NOT NULL,   -- 'dagploeg' of 'avondploeg'
+      Gsm          TEXT NOT NULL
     );
-    CREATE TABLE afboekingen (
-      afboeking_id  INTEGER PRIMARY KEY,
-      datum         TEXT NOT NULL,   -- ISO: YYYY-MM-DD
-      product_id    INTEGER NOT NULL,
-      aantal        INTEGER NOT NULL,
-      reden         TEXT NOT NULL,
-      medewerker_id INTEGER NOT NULL,
-      FOREIGN KEY (product_id) REFERENCES Product(ProductID),
-      FOREIGN KEY (medewerker_id) REFERENCES magazijnmedewerkers(medewerker_id)
+    CREATE TABLE Afboekingen (
+      AfboekingID  INTEGER PRIMARY KEY,
+      Datum        TEXT NOT NULL,   -- ISO: YYYY-MM-DD
+      ProductID    INTEGER NOT NULL,
+      Aantal       INTEGER NOT NULL,
+      Reden        TEXT NOT NULL,
+      MedewerkerID INTEGER NOT NULL,
+      FOREIGN KEY (ProductID) REFERENCES Product(ProductID),
+      FOREIGN KEY (MedewerkerID) REFERENCES Magazijnmedewerkers(MedewerkerID)
     );
-    CREATE TABLE memos (
-      memo_id  INTEGER PRIMARY KEY,
-      datum    TEXT NOT NULL,
-      afzender TEXT NOT NULL,
-      onderwerp TEXT NOT NULL,
-      tekst    TEXT NOT NULL
+    CREATE TABLE Memos (
+      MemoID    INTEGER PRIMARY KEY,
+      Datum     TEXT NOT NULL,
+      Afzender  TEXT NOT NULL,
+      Onderwerp TEXT NOT NULL,
+      Tekst     TEXT NOT NULL
     );
-    CREATE TABLE verhoren (
-      verhoor_id    INTEGER PRIMARY KEY,
-      medewerker_id INTEGER NOT NULL,
-      datum         TEXT NOT NULL,
-      tekst         TEXT NOT NULL,
-      FOREIGN KEY (medewerker_id) REFERENCES magazijnmedewerkers(medewerker_id)
+    CREATE TABLE Verhoren (
+      VerhoorID    INTEGER PRIMARY KEY,
+      MedewerkerID INTEGER NOT NULL,
+      Datum        TEXT NOT NULL,
+      Tekst        TEXT NOT NULL,
+      FOREIGN KEY (MedewerkerID) REFERENCES Magazijnmedewerkers(MedewerkerID)
     );
-    CREATE TABLE zoekertjes (
-      zoekertje_id INTEGER PRIMARY KEY,
-      verkoper     TEXT NOT NULL,    -- schuilnaam op Tweedewiel.be
-      omschrijving TEXT NOT NULL,
-      prijs        INTEGER NOT NULL,
-      datum        TEXT NOT NULL,
-      gsm          TEXT NOT NULL
+    CREATE TABLE Zoekertjes (
+      ZoekertjeID  INTEGER PRIMARY KEY,
+      Verkoper     TEXT NOT NULL,    -- schuilnaam op Tweedewiel.be
+      Omschrijving TEXT NOT NULL,
+      Prijs        INTEGER NOT NULL,
+      Datum        TEXT NOT NULL,
+      Gsm          TEXT NOT NULL
     );
-    CREATE TABLE controle (
-      verdachte TEXT PRIMARY KEY,
-      uitkomst  TEXT NOT NULL
+    CREATE TABLE Controle (
+      Verdachte TEXT PRIMARY KEY,
+      Uitkomst  TEXT NOT NULL
     );
     """)
 
-    cur.executemany("INSERT INTO magazijnmedewerkers VALUES (?,?,?,?,?,?)",
+    cur.executemany("INSERT INTO Magazijnmedewerkers VALUES (?,?,?,?,?,?)",
                     MEDEWERKERS)
-    cur.executemany("INSERT INTO afboekingen VALUES (?,?,?,?,?,?)", afboekingen)
-    cur.executemany("INSERT INTO verhoren VALUES (?,?,?,?)", verhoren)
-    cur.executemany("INSERT INTO zoekertjes VALUES (?,?,?,?,?,?)", zoekertjes)
-    cur.executemany("INSERT INTO controle VALUES (?,?)", controle)
+    cur.executemany("INSERT INTO Afboekingen VALUES (?,?,?,?,?,?)", afboekingen)
+    cur.executemany("INSERT INTO Verhoren VALUES (?,?,?,?)", verhoren)
+    cur.executemany("INSERT INTO Zoekertjes VALUES (?,?,?,?,?,?)", zoekertjes)
+    cur.executemany("INSERT INTO Controle VALUES (?,?)", controle)
 
     # De totale afgeboekte waarde, berekend zoals de leerlingen dat doen.
     totaal = cur.execute(
-        "SELECT ROUND(SUM(a.aantal * p.StandardCost), 2) "
-        "FROM afboekingen a JOIN Product p ON a.product_id = p.ProductID"
+        "SELECT ROUND(SUM(Afboekingen.Aantal * Product.StandardCost), 2) "
+        "FROM Afboekingen "
+        "JOIN Product ON Afboekingen.ProductID = Product.ProductID"
     ).fetchone()[0]
     totaal_str = f"{totaal:,.2f}".replace(",", " ").replace(".", ",")
-    cur.executemany("INSERT INTO memos VALUES (?,?,?,?,?)", make_memos(totaal_str))
+    cur.executemany("INSERT INTO Memos VALUES (?,?,?,?,?)", make_memos(totaal_str))
 
     con.commit()
     cur.execute("VACUUM")
@@ -415,32 +423,36 @@ def verify(totaal, totaal_str):
 
     # De twaalf fraudeproducten zijn echte topfietsen uit AdventureWorks.
     for pid in FRAUDE_PRODUCTEN:
-        kost, parent = q("SELECT p.StandardCost, c.ParentProductCategoryID "
-                         "FROM Product p JOIN ProductCategory c "
-                         "ON p.ProductCategoryID = c.ProductCategoryID "
-                         "WHERE p.ProductID = ?", pid)[0]
+        kost, parent = q("SELECT Product.StandardCost, "
+                         "       ProductCategory.ParentProductCategoryID "
+                         "FROM Product JOIN ProductCategory "
+                         "ON Product.ProductCategoryID = ProductCategory.ProductCategoryID "
+                         "WHERE Product.ProductID = ?", pid)[0]
         assert kost >= 1500 and parent == 1, pid
 
     # Stap 1: exact één memo op 6 oktober, en het genoemde bedrag klopt exact
     # met wat leerlingen in stap 2 met SUM() berekenen.
-    memo = q("SELECT tekst FROM memos WHERE datum = ?", MEMO_DATUM)
+    memo = q("SELECT Tekst FROM Memos WHERE Datum = ?", MEMO_DATUM)
     assert len(memo) == 1
     assert totaal_str in memo[0][0], (totaal_str, memo[0][0])
     assert totaal > 20000
 
     # Alle afboekingen vallen binnen kwartaal 3, op weekdagen.
-    assert one("SELECT COUNT(*) FROM afboekingen WHERE datum < '2025-07-01' "
-               "OR datum > '2025-09-30'") == 0
-    for (datum,) in q("SELECT DISTINCT datum FROM afboekingen"):
+    assert one("SELECT COUNT(*) FROM Afboekingen WHERE Datum < '2025-07-01' "
+               "OR Datum > '2025-09-30'") == 0
+    for (datum,) in q("SELECT DISTINCT Datum FROM Afboekingen"):
         assert date.fromisoformat(datum).weekday() < 5, datum
 
     # Stap 2: de waarde per categorie: Road Bikes en Mountain Bikes torenen
     # boven alles uit, elke andere categorie blijft klein.
     per_cat = dict(q(
-        "SELECT c.Name, ROUND(SUM(a.aantal * p.StandardCost), 2) "
-        "FROM afboekingen a JOIN Product p ON a.product_id = p.ProductID "
-        "JOIN ProductCategory c ON p.ProductCategoryID = c.ProductCategoryID "
-        "GROUP BY c.Name"))
+        "SELECT ProductCategory.Name, "
+        "       ROUND(SUM(Afboekingen.Aantal * Product.StandardCost), 2) "
+        "FROM Afboekingen "
+        "JOIN Product ON Afboekingen.ProductID = Product.ProductID "
+        "JOIN ProductCategory "
+        "  ON Product.ProductCategoryID = ProductCategory.ProductCategoryID "
+        "GROUP BY ProductCategory.Name"))
     assert per_cat["Road Bikes"] > 10000 and per_cat["Mountain Bikes"] > 10000
     for cat, waarde in per_cat.items():
         if cat not in ("Road Bikes", "Mountain Bikes"):
@@ -448,56 +460,58 @@ def verify(totaal, totaal_str):
     assert abs(sum(per_cat.values()) - totaal) < 0.05
 
     # Stap 3: HAVING COUNT(*) >= 20 levert exact één iemand op: Karim Benali.
-    telling = q("SELECT medewerker_id, COUNT(*) AS n FROM afboekingen "
-                "GROUP BY medewerker_id ORDER BY n DESC")
+    telling = q("SELECT MedewerkerID, COUNT(*) AS n FROM Afboekingen "
+                "GROUP BY MedewerkerID ORDER BY n DESC")
     assert telling[0][0] == KARIM_ID and telling[0][1] >= 30
     assert all(n < 20 for mid, n in telling if mid != KARIM_ID)
-    veel = q("SELECT medewerker_id FROM afboekingen GROUP BY medewerker_id "
+    veel = q("SELECT MedewerkerID FROM Afboekingen GROUP BY MedewerkerID "
              "HAVING COUNT(*) >= 20")
     assert veel == [(KARIM_ID,)]
 
     # Stap 4: Karims verhoor bevat de gouden tip (waarde i.p.v. aantal).
-    assert "waard" in one("SELECT tekst FROM verhoren WHERE medewerker_id = ?",
+    assert "waard" in one("SELECT Tekst FROM Verhoren WHERE MedewerkerID = ?",
                           KARIM_ID)
 
-    # Stap 5: HAVING SUM(aantal * StandardCost) > 5000 levert exact één
+    # Stap 5: HAVING SUM(Aantal * StandardCost) > 5000 levert exact één
     # iemand op: Stef Vermeulen. Iedereen anders blijft ver onder de drempel.
     waardes = dict(q(
-        "SELECT a.medewerker_id, SUM(a.aantal * p.StandardCost) "
-        "FROM afboekingen a JOIN Product p ON a.product_id = p.ProductID "
-        "GROUP BY a.medewerker_id"))
+        "SELECT Afboekingen.MedewerkerID, "
+        "       SUM(Afboekingen.Aantal * Product.StandardCost) "
+        "FROM Afboekingen "
+        "JOIN Product ON Afboekingen.ProductID = Product.ProductID "
+        "GROUP BY Afboekingen.MedewerkerID"))
     assert waardes[DADER_ID] > 20000
     assert all(w < 2500 for mid, w in waardes.items() if mid != DADER_ID)
-    hoog = q("SELECT a.medewerker_id FROM afboekingen a "
-             "JOIN Product p ON a.product_id = p.ProductID "
-             "GROUP BY a.medewerker_id "
-             "HAVING SUM(a.aantal * p.StandardCost) > 5000")
+    hoog = q("SELECT Afboekingen.MedewerkerID FROM Afboekingen "
+             "JOIN Product ON Afboekingen.ProductID = Product.ProductID "
+             "GROUP BY Afboekingen.MedewerkerID "
+             "HAVING SUM(Afboekingen.Aantal * Product.StandardCost) > 5000")
     assert hoog == [(DADER_ID,)]
 
     # Stap 6: het patroon van de dader: exact twaalf afboekingen, altijd één
     # stuk, altijd 'transportschade', gespreid over juli, augustus en september.
-    stef = q("SELECT datum, product_id, aantal, reden FROM afboekingen "
-             "WHERE medewerker_id = ?", DADER_ID)
+    stef = q("SELECT Datum, ProductID, Aantal, Reden FROM Afboekingen "
+             "WHERE MedewerkerID = ?", DADER_ID)
     assert len(stef) == 12
     assert sorted(r[1] for r in stef) == sorted(FRAUDE_PRODUCTEN)
     assert all(r[2] == 1 and r[3] == FRAUDE_REDEN for r in stef)
     assert {date.fromisoformat(r[0]).month for r in stef} == {7, 8, 9}
     # Zijn verhoor beweert dat alles vernietigd werd; Ilse zag hem laden.
     assert "schrootcontainer" in one(
-        "SELECT tekst FROM verhoren WHERE medewerker_id = ?", DADER_ID)
+        "SELECT Tekst FROM Verhoren WHERE MedewerkerID = ?", DADER_ID)
     assert "bestelwagen" in one(
-        "SELECT tekst FROM verhoren WHERE medewerker_id = ?", ILSE_ID)
+        "SELECT Tekst FROM Verhoren WHERE MedewerkerID = ?", ILSE_ID)
 
     # Stap 7: HAVING COUNT(*) >= 5 levert exact één verkoper op: de alias.
-    druk = q("SELECT verkoper FROM zoekertjes GROUP BY verkoper "
+    druk = q("SELECT Verkoper FROM Zoekertjes GROUP BY Verkoper "
              "HAVING COUNT(*) >= 5")
     assert druk == [(DADER_ALIAS,)]
-    assert one("SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM zoekertjes "
-               "WHERE verkoper <> ? GROUP BY verkoper)", DADER_ALIAS) <= 3
+    assert one("SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM Zoekertjes "
+               "WHERE Verkoper <> ? GROUP BY Verkoper)", DADER_ALIAS) <= 3
 
     # De zoekertjes van de alias: gestolen modellen, verkocht als nieuw,
     # allemaal met het gsm-nummer van Stef.
-    alias = q("SELECT omschrijving, gsm FROM zoekertjes WHERE verkoper = ?",
+    alias = q("SELECT Omschrijving, Gsm FROM Zoekertjes WHERE Verkoper = ?",
               DADER_ALIAS)
     assert len(alias) == 9
     namen = {r[0] for r in q(
@@ -508,33 +522,36 @@ def verify(totaal, totaal_str):
         assert any(omschrijving.startswith(naam) for naam in namen), omschrijving
         assert "nieuw" in omschrijving.lower()
 
-    # Enkel de alias-zoekertjes wijzen naar een medewerker: de JOIN op gsm
+    # Enkel de alias-zoekertjes wijzen naar een medewerker: de JOIN op Gsm
     # levert uitsluitend Stef Vermeulen op.
-    match = q("SELECT DISTINCT z.verkoper, m.voornaam, m.achternaam "
-              "FROM zoekertjes z JOIN magazijnmedewerkers m ON z.gsm = m.gsm")
+    match = q("SELECT DISTINCT Zoekertjes.Verkoper, Magazijnmedewerkers.Voornaam, "
+              "       Magazijnmedewerkers.Achternaam "
+              "FROM Zoekertjes JOIN Magazijnmedewerkers "
+              "  ON Zoekertjes.Gsm = Magazijnmedewerkers.Gsm")
     assert match == [(DADER_ALIAS, "Stef", "Vermeulen")]
     # En geen enkel ruiszoekertje vermeldt iets als nieuw.
-    assert one("SELECT COUNT(*) FROM zoekertjes WHERE verkoper <> ? "
-               "AND LOWER(omschrijving) LIKE '%nieuw%'", DADER_ALIAS) == 0
+    assert one("SELECT COUNT(*) FROM Zoekertjes WHERE Verkoper <> ? "
+               "AND LOWER(Omschrijving) LIKE '%nieuw%'", DADER_ALIAS) == 0
 
     # Stap 8: de controletabel dekt iedereen en enkel Stef Vermeulen is 'Juist'.
-    assert one("SELECT COUNT(*) FROM controle") == len(MEDEWERKERS)
-    juist = q("SELECT verdachte FROM controle WHERE uitkomst LIKE 'Juist!%'")
+    assert one("SELECT COUNT(*) FROM Controle") == len(MEDEWERKERS)
+    juist = q("SELECT Verdachte FROM Controle WHERE Uitkomst LIKE 'Juist!%'")
     assert juist == [("Stef Vermeulen",)]
 
     # Algemene consistentie.
-    assert one("SELECT COUNT(*) FROM afboekingen a LEFT JOIN Product p "
-               "ON a.product_id = p.ProductID WHERE p.ProductID IS NULL") == 0
-    assert one("SELECT COUNT(*) FROM afboekingen a LEFT JOIN magazijnmedewerkers m "
-               "ON a.medewerker_id = m.medewerker_id "
-               "WHERE m.medewerker_id IS NULL") == 0
-    assert one("SELECT COUNT(DISTINCT medewerker_id) FROM afboekingen") \
+    assert one("SELECT COUNT(*) FROM Afboekingen LEFT JOIN Product "
+               "ON Afboekingen.ProductID = Product.ProductID "
+               "WHERE Product.ProductID IS NULL") == 0
+    assert one("SELECT COUNT(*) FROM Afboekingen LEFT JOIN Magazijnmedewerkers "
+               "ON Afboekingen.MedewerkerID = Magazijnmedewerkers.MedewerkerID "
+               "WHERE Magazijnmedewerkers.MedewerkerID IS NULL") == 0
+    assert one("SELECT COUNT(DISTINCT MedewerkerID) FROM Afboekingen") \
         == len(MEDEWERKERS)
-    assert one("SELECT COUNT(*) FROM magazijnmedewerkers") \
-        == one("SELECT COUNT(DISTINCT gsm) FROM magazijnmedewerkers")
+    assert one("SELECT COUNT(*) FROM Magazijnmedewerkers") \
+        == one("SELECT COUNT(DISTINCT Gsm) FROM Magazijnmedewerkers")
 
-    n_afb = one("SELECT COUNT(*) FROM afboekingen")
-    n_zoek = one("SELECT COUNT(*) FROM zoekertjes")
+    n_afb = one("SELECT COUNT(*) FROM Afboekingen")
+    n_zoek = one("SELECT COUNT(*) FROM Zoekertjes")
     print(f"OK: {len(MEDEWERKERS)} medewerkers, {n_afb} afboekingen, "
           f"{n_zoek} zoekertjes")
     print(f"    totale afgeboekte waarde: {totaal_str} euro "
