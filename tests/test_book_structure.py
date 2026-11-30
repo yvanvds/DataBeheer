@@ -16,7 +16,8 @@ de uitleg van dat hoofdstuk zonder taalfouten (issue #74) en dezelfde
 controle over alle hoofdstukken, met spaties op het einde van een regel erbij
 (issue #76), de Detective-lessen van SQL hoofdstuk 3 en 5 zonder de tabel
 controle vooraf, met hints zonder queries en met een antwoordvak per
-slotvraag (issues #79 en #81), en de verankering van de onderzoekscompetenties
+slotvraag (issues #79 en #81) en met een tussenstap in de tweede les waarin
+de leerling zelf de ploeg van de verdachte opzoekt (issue #92), en de verankering van de onderzoekscompetenties
 in het Big Data-deel (issue #37) en de les kritisch werken met AI die daarnaast
 staat (issue #38).
 
@@ -1496,6 +1497,89 @@ def test_answer_fields_hold_text_that_lexes_as_sql() -> None:
     assert found >= expected, f"maar {found} antwoordvakken gevonden, verwacht minstens {expected}"
 
 
+# Issue #92: in stap 6 van de tweede Detective-les vroeg 6b het verhoor van
+# "de teamleider van de avondploeg", terwijl de leerling nog nergens gezien had
+# dat de verdachte in de avondploeg werkt. Nu zoekt hij dat zelf uit in een
+# tussenstap: 6b zoekt in magazijnmedewerkers de ploeg van de verdachte en
+# iedereen uit die ploeg, 6c (de vroegere 6b) leest de verhoren. De les noemt de
+# avondploeg nergens: wie het woord ziet, vond het zelf in de databank. De drie
+# deelstappen staan samen in het queryvak van stap 6. De editor bewaart de
+# queries van een leerling per vak, op volgnummer (sql:{pad}:{index}): een
+# extra vak zou de bewaarde queries van stap 7 en de ontknoping verschuiven.
+SHIFT_LESSON = "chapters/SQL/05c_Detective"
+SHIFT_EDITORS = 8  # queryvakken (sql-live) in de les
+SHIFT_STEP = re.compile(r"^--- Stap (6\w): ?(.*)$", flags=re.MULTILINE)
+SHIFT_HINT_NAMES = ["`magazijnmedewerkers`", "`ploeg`", "`functie`", "`verhoren`"]
+
+
+def test_detective_wilrijk_lets_the_student_find_the_suspects_shift() -> None:
+    """Issue #92: stap 6 van de les over Wilrijk heeft drie deelstappen in één
+    queryvak: 6a de afboekingen, 6b de ploeg van de verdachte en wie er nog in
+    zit, 6c de verhoren. De tekst van stap 6 laat de leerling de ploeg zoeken
+    en stelt de magazijnverantwoordelijke voor als de baas van het magazijn; de
+    hint noemt de tabellen en kolommen van de drie deelstappen. Het woord
+    avondploeg staat nergens in de les. En de databank vertelt hetzelfde
+    verhaal: in de ploeg van de verdachte uit stap 5 zit één teamleider, en
+    van hem, van de verdachte en van de magazijnverantwoordelijke is er een
+    verhoor."""
+    rel = SHIFT_LESSON
+    problems = []
+    lesson = "\n".join("".join(c["source"]) for c in notebook_cells(rel))
+    problems += [f"de les verklapt de ploeg: {hit}" for hit in find_phrases(lesson, [r"avondploeg"])]
+    editors = code_cells_tagged(rel, "sql-live")
+    if len(editors) != SHIFT_EDITORS:
+        problems.append(f"{len(editors)} queryvakken, verwacht {SHIFT_EDITORS}: de bewaarde queries verschuiven")
+    steps = dict(SHIFT_STEP.findall(next((e for e in editors if "--- Stap 6a:" in e), "")))
+    if list(steps) != ["6a", "6b", "6c"]:
+        problems.append(f"het queryvak van stap 6 heeft deelstappen {list(steps)}, verwacht 6a, 6b en 6c")
+    else:
+        if "ploeg" not in steps["6b"]:
+            problems.append(f"stap 6b vraagt niet naar de ploeg: {steps['6b']!r}")
+        if "verhoren" not in steps["6c"]:
+            problems.append(f"stap 6c vraagt niet naar de verhoren: {steps['6c']!r}")
+    intro = source_of(rel).split("## Stap 6")[-1].split(":::{admonition} Hint bij stap 6")[0]
+    for needle in ("ploeg", "baas van het hele magazijn"):
+        if needle not in intro:
+            problems.append(f"de tekst van stap 6 zegt niet {needle!r}")
+    hint = dict(DETECTIVE_HINT.findall(source_of(rel))).get("6", "")
+    for needle in ["stap 6a", "stap 6b", "stap 6c", *SHIFT_HINT_NAMES]:
+        if needle not in hint:
+            problems.append(f"de hint bij stap 6 noemt {needle} niet")
+
+    con = sqlite3.connect(DETECTIVES[rel].seed)
+    try:
+        suspects = [r[0] for r in con.execute(
+            "SELECT afboekingen.medewerker_id FROM afboekingen"
+            " JOIN Product ON afboekingen.product_id = Product.ProductID"
+            " GROUP BY afboekingen.medewerker_id"
+            " HAVING SUM(afboekingen.aantal * Product.StandardCost) > 5000"
+        )]
+        assert len(suspects) == 1, f"stap 5 levert {suspects} op, verwacht één verdachte"
+        suspect = suspects[0]
+        name, shift = con.execute(
+            "SELECT voornaam, ploeg FROM magazijnmedewerkers WHERE medewerker_id = ?", (suspect,)
+        ).fetchone()
+        leaders = [r[0] for r in con.execute(
+            "SELECT medewerker_id FROM magazijnmedewerkers WHERE ploeg = ? AND functie LIKE 'teamleider%'", (shift,)
+        )]
+        bosses = [r[0] for r in con.execute(
+            "SELECT medewerker_id FROM magazijnmedewerkers WHERE functie = 'magazijnverantwoordelijke'"
+        )]
+        heard = dict(con.execute("SELECT medewerker_id, tekst FROM verhoren"))
+    finally:
+        con.close()
+    if len(leaders) != 1:
+        problems.append(f"de ploeg van de verdachte ({shift}) heeft teamleiders {leaders}, verwacht één")
+    if len(bosses) != 1:
+        problems.append(f"magazijnverantwoordelijken {bosses}, verwacht één")
+    for who in [suspect, *leaders, *bosses]:
+        if who not in heard:
+            problems.append(f"geen verhoor van medewerker {who}")
+    if leaders and name not in heard.get(leaders[0], ""):
+        problems.append(f"het verhoor van de teamleider gaat niet over {name}")
+    assert not problems, f"{rel}:\n" + "\n".join(problems)
+
+
 def test_competency_page_is_a_section_of_big_data_intro() -> None:
     chapters = load_toc()["parts"][EXPECTED_PARTS.index("Big Data")]["chapters"]
     intro = next(c for c in chapters if c["file"] == FIRST_BIG_DATA)
@@ -1857,6 +1941,27 @@ def test_html_detective_hides_controle_shows_hints_without_queries_and_answer_ce
             if question not in cell_text:
                 problems.append(f"{rel}: de antwoordcel stelt de vraag {question!r} niet")
     assert not problems, "gebouwd:\n" + "\n".join(problems)
+
+
+def test_html_detective_wilrijk_shows_the_shift_step_without_naming_the_night_shift() -> None:
+    """Issue #92: wat de leerling op de gebouwde pagina ziet — evenveel
+    queryvakken als voorheen, in het vak van stap 6 de deelstappen 6a, 6b
+    (de ploeg van de verdachte) en 6c (de verhoren), en nergens het woord
+    avondploeg: dat vindt hij zelf in de databank."""
+    article = article_html(SHIFT_LESSON)
+    visible = html.unescape(re.sub(r"<[^>]+>", "", article))
+    problems = [f"de pagina verklapt de ploeg: {hit}" for hit in find_phrases(visible, [r"avondploeg"])]
+    cells = [html.unescape(re.sub(r"<[^>]+>", "", c)) for c in re.split(r'<div class="cell ', article)[1:]]
+    editors = len(re.findall(r'<div class="cell tag_sql-live[ "]', article))
+    if editors != SHIFT_EDITORS:
+        problems.append(f"{editors} queryvakken, verwacht {SHIFT_EDITORS}")
+    step6 = next((c for c in cells if "--- Stap 6a:" in c), "")
+    steps = dict(SHIFT_STEP.findall(step6))
+    if list(steps) != ["6a", "6b", "6c"]:
+        problems.append(f"het queryvak van stap 6 toont deelstappen {list(steps)}, verwacht 6a, 6b en 6c")
+    elif "ploeg" not in steps["6b"] or "verhoren" not in steps["6c"]:
+        problems.append(f"stap 6b of 6c vraagt iets anders: {steps!r}")
+    assert not problems, f"{SHIFT_LESSON} (gebouwd):\n" + "\n".join(problems)
 
 
 def test_html_competency_page_renders_rubric_and_leerplan() -> None:
