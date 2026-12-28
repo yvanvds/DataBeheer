@@ -56,8 +56,9 @@ Argumenten:
    - Minstens de helft is kern.
 7. **Noteer waar het staat**: paginanaam zonder extensie, paragraaf en de
    oefeningen, bv. `01_Starten_met_sql §4 Filteren met WHERE, oef. 1–5; 01b_AdventureWorks oef. 3–4`.
-8. **Leerplan (optioneel)**: het leerplandoel uit `docs/leerplan.md`. De
-   nummering daar is door de omzetting uit Word verhaspeld; tel zo:
+8. **Leerplan (optioneel)**: het leerplandoel uit het [leerplan
+   Informaticawetenschappen](https://pro.katholiekonderwijs.vlaanderen/iii-inf'-d)
+   (D/2024/13.758/202). De doelen op een rij:
    LPD 1 structuur en werking van een relationele databank toelichten ·
    LPD 2 een databank implementeren op basis van een eigen ontwerp (datamodel,
    normalisatie, ERD) · LPD 3 een databank uitbreiden · LPD 4 bevragen met SQL

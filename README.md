@@ -10,8 +10,9 @@ databanken en data-analyse, door yvan vander sanden. De cursus heeft drie delen:
 3. **Databases ontwerpen met ERD's**: normalisatie, constraints, foreign keys en
    ERD-schema's; de leerlingen ontwerpen en bouwen zelf een databank.
 
-Het boek staat op **https://yvanvds.github.io/DataBeheer/main/**. Het leerplan
-waarop de cursus steunt, staat in `docs/leerplan.md`.
+Het boek staat op **https://yvanvds.github.io/DataBeheer/main/**. De cursus steunt
+op het [leerplan Informaticawetenschappen](https://pro.katholiekonderwijs.vlaanderen/iii-inf'-d)
+van Katholiek Onderwijs Vlaanderen (D/2024/13.758/202).
 
 ## Zelf bouwen en testen
 
@@ -39,6 +40,8 @@ npm install
 npm run build:editor
 ```
 
+Komt er een pakket bij, zet zijn licentie dan in `book/_static/codemirror/LICENSE.txt`.
+
 Een push die `book/` of `requirements.txt` verandert, publiceert het boek via
 `.github/workflows/call-deploy-book.yml`: main op het adres hierboven, elke andere
 branch in een eigen map.
@@ -53,9 +56,30 @@ leerdoelen, een rubriek voor Teams en de overhoring zelf op.
 
 ## Licentie en bronvermelding
 
-De cursus valt onder [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-(zie `LICENSE`): je mag hem hergebruiken en aanpassen, als je de bron vermeldt.
-De citatiegegevens staan in `CITATION.cff`.
+Deze repo heeft twee licenties:
+
+- **De cursus** valt onder [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+  (zie `LICENSE`): de lessen, de overhoringen, de eigen figuren en databanken, het
+  Excel-bestand, de `SKILL.md`-bestanden en alles wat hieronder niet genoemd wordt.
+- **De eigen code** valt onder de MIT-licentie (zie `LICENSE-CODE`): `scripts/`,
+  `tests/`, `book/_ext/`, de Python-scripts in `.claude/skills/` en de JS- en
+  CSS-bestanden rechtstreeks in `book/_static/`, dus niet die in de submappen.
+
+Je mag de cursus gebruiken, aanpassen en verspreiden als je de bron vermeldt en
+gelijk deelt: verspreid je een bewerking, dan doe je dat ook onder CC BY-SA 4.0,
+zodat anderen er evenveel mee mogen als jij. De citatiegegevens staan in
+`CITATION.cff`.
+
+Tot december 2026 viel de cursus onder CC BY 4.0. Die licentie kan niet worden
+ingetrokken: wat toen gepubliceerd is, blijft onder CC BY 4.0 beschikbaar.
+
+**Materiaal van anderen** valt onder geen van beide licenties. Dat zijn onder meer
+AdventureWorks van Microsoft en de bibliotheken en lettertypes in de submappen van
+`book/_static/`. De bronnenlijst staat op de site onder
+[Licentie en bronnen](https://yvanvds.github.io/DataBeheer/main/licentie_en_bronnen.html)
+(bron: `book/licentie_en_bronnen.md`). Voeg je iets van anderen toe, zet het dan in
+die lijst en leg de licentietekst ernaast.
 
 Het boek is gebouwd met [TeachBooks](https://teachbooks.io/) en vertrekt van de
-[TeachBooks-template](https://github.com/TeachBooks/template).
+[TeachBooks-template](https://github.com/TeachBooks/template) (CC BY 4.0, zie ook
+`WAIVER`).

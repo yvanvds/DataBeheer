@@ -26,7 +26,8 @@ on:
       - CITATION.cff                        # tests/test_repo_metadata.py: citatiegegevens en README volgen het boek (issue #70)
       - README.md
       - CODEOWNERS                          # tests/test_repo_metadata.py: ook package.json en CODEOWNERS (issue #71)
-      - LICENSE
+      - LICENSE                             # tests/test_licenties.py: licenties en bronnenlijst (issue #96)
+      - LICENSE-CODE
       - requirements.txt
       - requirements-dev.txt
       - package.json

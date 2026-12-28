@@ -17,7 +17,7 @@ authors:
     family-names: 'vander sanden'
 url: 'https://yvanvds.github.io/DataBeheer/main/'
 repository-code: 'https://github.com/yvanvds/DataBeheer'
-license: CC-BY-4.0
+license: CC-BY-SA-4.0
 keywords:
   - databanken
   - SQL
@@ -40,6 +40,6 @@ preferred-citation:
     - type: url
       value: 'https://github.com/yvanvds/DataBeheer'
       description: 'GitHub-repository'
-  license: CC-BY-4.0
+  license: CC-BY-SA-4.0
   languages:
     - nl

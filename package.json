@@ -11,7 +11,7 @@
     "type": "git",
     "url": "git+https://github.com/yvanvds/DataBeheer.git"
   },
-  "license": "CC-BY-4.0",
+  "license": "CC-BY-SA-4.0 AND MIT",
   "author": "yvan vander sanden",
   "type": "module",
   "scripts": {

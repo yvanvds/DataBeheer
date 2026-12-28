@@ -58,4 +58,8 @@ parts:
     - file: chapters/ERD/04_de_voetbal
     - file: chapters/ERD/05_de_cafetaria
     - file: chapters/ERD/06_client_server
-
+  # Geen lesstof: de licentie van de cursus en de bronnenlijst (issue #96).
+  - caption: Over deze cursus
+    numbered: false
+    chapters:
+    - file: licentie_en_bronnen
