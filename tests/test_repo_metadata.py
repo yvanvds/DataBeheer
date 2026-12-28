@@ -99,8 +99,9 @@ def book_author() -> str:
 
 
 def toc_parts() -> list[str]:
+    """De delen met lesstof: zonder "Over deze cursus" (licentie en bronnen, issue #96)."""
     toc = yaml.safe_load((BOOK / "_toc.yml").read_text(encoding="utf-8"))
-    return [part["caption"] for part in toc["parts"]]
+    return [part["caption"] for part in toc["parts"] if part["caption"] != "Over deze cursus"]
 
 
 # --- CITATION.cff -----------------------------------------------------------
@@ -145,8 +146,8 @@ def test_citation_author_and_license_match_the_book() -> None:
     for key, authors in (("authors", cff["authors"]), ("preferred-citation.authors", cff["preferred-citation"]["authors"])):
         names = [f"{a.get('given-names', '')} {a.get('family-names', '')}".strip() for a in authors]
         assert names == [book_author()], f"{key} in CITATION.cff: {names}, auteur van het boek: {book_author()!r}"
-    assert cff["license"] == cff["preferred-citation"]["license"] == "CC-BY-4.0"
-    assert (ROOT / "LICENSE").read_text(encoding="utf-8").startswith("Attribution 4.0 International")
+    assert cff["license"] == cff["preferred-citation"]["license"] == "CC-BY-SA-4.0"
+    assert (ROOT / "LICENSE").read_text(encoding="utf-8").startswith("Attribution-ShareAlike 4.0 International")
 
 
 def test_repo_metadata_has_no_template_leftovers() -> None:
@@ -228,7 +229,8 @@ def test_package_author_license_and_homepage_match_the_book() -> None:
     assert pkg.get("author") == book_author(), (
         f"author in package.json: {pkg.get('author')!r}, auteur van het boek: {book_author()!r}"
     )
-    assert pkg.get("license") == citation()["license"] == "CC-BY-4.0", (
+    # De cursus plus de eigen code, die onder MIT valt (LICENSE-CODE, issue #96).
+    assert pkg.get("license") == f"{citation()['license']} AND MIT", (
         f"license in package.json: {pkg.get('license')!r}, in CITATION.cff: {citation()['license']!r}"
     )
     assert pkg.get("homepage") == site(), f"homepage in package.json: {pkg.get('homepage')!r}, site: {site()!r}"

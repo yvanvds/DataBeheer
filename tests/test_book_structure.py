@@ -52,6 +52,10 @@ EXPECTED_PARTS = [
     "Big Data",
     "Databases Ontwerpen met ERD's",
 ]
+# Achteraan, zonder lesstof: de licentie van de cursus en de bronnenlijst
+# (issue #96, zie tests/test_licenties.py). Intro en README tellen dit niet als deel.
+ABOUT_PART = "Over deze cursus"
+SOURCES_PAGE = "licentie_en_bronnen"
 
 # Grenspagina's tussen de delen, in leesvolgorde (paden relatief aan book/).
 LAST_SQL = "chapters/SQL/06_Herhaling"
@@ -195,9 +199,10 @@ FRAMED_CHAPTERS = {
     7: "chapters/BIG_DATA/07_Overhoring",
     8: "chapters/BIG_DATA/08_Eindopdracht",
 }
-# Leerplancitaten waarmee de competentiepagina de leerplandoelen verankert.
-# Elk moet letterlijk op de pagina staan én letterlijk in docs/leerplan.md.
-LEERPLAN = ROOT / "docs" / "leerplan.md"
+# Leerplancitaten waarmee de competentiepagina de leerplandoelen verankert. Elk
+# moet letterlijk op de pagina staan. Ze komen letterlijk uit het leerplan; dat
+# staat niet meer in de repo (issue #96), dus controleer een nieuw citaat zelf op
+# https://pro.katholiekonderwijs.vlaanderen/iii-inf'-d
 LEERPLAN_QUOTES = [
     "De leerlingen zoeken een dataset op basis van een onderzoeksvraag en stellen een datawarehouse (analytische database) samen.",
     "De leerlingen lichten de belangrijkste karakteristieken van big data toe en schatten het belang ervan voor een onderzoek in.",
@@ -516,7 +521,7 @@ def article_html(rel: str) -> str:
 
 def test_toc_part_order() -> None:
     captions = [part["caption"] for part in load_toc()["parts"]]
-    assert captions == EXPECTED_PARTS, f"volgorde in _toc.yml: {captions}"
+    assert captions == [*EXPECTED_PARTS, ABOUT_PART], f"volgorde in _toc.yml: {captions}"
 
 
 def test_toc_files_exist() -> None:
@@ -1788,13 +1793,10 @@ def test_competency_page_defines_competencies_rubric_and_checklist() -> None:
     assert not problems, "\n".join(problems)
 
 
-def test_competency_page_quotes_resolve_in_leerplan() -> None:
+def test_competency_page_quotes_the_leerplan() -> None:
     page = source_of(COMPETENCY_PAGE)
-    leerplan = re.sub(r"[*_]", "", LEERPLAN.read_text(encoding="utf-8"))  # **vet** weg
     missing = [q for q in LEERPLAN_QUOTES if q not in page]
     assert not missing, "niet op de competentiepagina:\n" + "\n".join(missing)
-    unresolved = [q for q in LEERPLAN_QUOTES if q not in leerplan]
-    assert not unresolved, "niet letterlijk in docs/leerplan.md:\n" + "\n".join(unresolved)
 
 
 def test_big_data_chapters_frame_their_competencies() -> None:
@@ -1889,16 +1891,12 @@ def test_ai_page_teaches_questions_verification_and_use_per_competency() -> None
     assert not problems, "\n".join(problems)
 
 
-def test_ai_page_quotes_resolve_in_leerplan() -> None:
+def test_ai_page_quotes_the_leerplan() -> None:
     page = source_of(AI_PAGE)
-    leerplan = re.sub(r"[*_]", "", LEERPLAN.read_text(encoding="utf-8"))  # **vet** weg
     missing = [q for q in AI_LEERPLAN_QUOTES if q not in page]
     assert not missing, "niet op de AI-les:\n" + "\n".join(missing)
-    unresolved = [q for q in AI_LEERPLAN_QUOTES if q not in leerplan]
-    assert not unresolved, "niet letterlijk in docs/leerplan.md:\n" + "\n".join(unresolved)
     # Het leerplan noemt AI niet; de les zegt dat eerlijk in plaats van een doel te verzinnen.
     assert "noemt AI-assistenten niet bij naam" in page
-    assert not re.search(r"\bAI\b|intelligentie|taalmodel", LEERPLAN.read_text(encoding="utf-8")), "leerplan noemt AI nu wél: pas de leraarsnoot aan"
 
 
 def test_ai_page_is_linked_wherever_ai_use_comes_up() -> None:
@@ -1934,7 +1932,7 @@ def test_html_sidebar_lists_parts_in_order() -> None:
         html.unescape(c).strip()
         for c in re.findall(r'class="caption-text">(.*?)</span>', page_html("intro"))
     ]
-    assert captions == EXPECTED_PARTS, f"zijbalk toont de delen als {captions}"
+    assert captions == [*EXPECTED_PARTS, ABOUT_PART], f"zijbalk toont de delen als {captions}"
 
 
 def test_html_canonical_links_point_to_the_page_on_the_main_site() -> None:
@@ -1960,7 +1958,8 @@ def test_html_prev_next_flow_between_parts() -> None:
     assert prev_next(FIRST_BIG_DATA)[0] == LAST_SQL, prev_next(FIRST_BIG_DATA)
     assert prev_next(LAST_BIG_DATA)[1] == FIRST_ERD, prev_next(LAST_BIG_DATA)
     assert prev_next(FIRST_ERD)[0] == LAST_BIG_DATA, prev_next(FIRST_ERD)
-    assert prev_next(LAST_ERD)[1] is None, "het ERD-deel sluit het boek af"
+    assert prev_next(LAST_ERD)[1] == SOURCES_PAGE, "na het ERD-deel komt alleen nog de bronnenlijst"
+    assert prev_next(SOURCES_PAGE) == (LAST_ERD, None), prev_next(SOURCES_PAGE)
 
 
 def test_html_has_no_stale_part_references() -> None:
