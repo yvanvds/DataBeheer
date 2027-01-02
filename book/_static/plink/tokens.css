@@ -1,4 +1,6 @@
 /* Plink Labs — design tokens, gevendorde kopie voor deze site.
+   Alle rechten voorbehouden: dit bestand en de logo's in deze map vallen niet
+   onder CC BY-SA 4.0 of MIT, de licenties van de rest van de repo (zie README.md).
    Bron: https://github.com/plinklabs/plink-design-system (styles.css + tokens/).
    De tokens zijn hier met een `--plink-`-prefix genamespaced zodat ze niet
    botsen met variabelen van sphinx-book-theme/pydata-sphinx-theme of extensies.

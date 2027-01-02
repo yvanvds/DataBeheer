@@ -109,6 +109,24 @@ def test_readme_explains_both_licenses() -> None:
         assert needle in text, f"README.md mist {needle!r}"
 
 
+def test_plink_house_style_is_excluded_from_both_licenses() -> None:
+    """De logo's en tokens.css van Plink Labs zijn uitgezonderd: dat staat in de
+    README, op de bronnenpagina en in tokens.css zelf."""
+    assert sorted(p.suffix for p in (STATIC / "plink").iterdir()) == [".css", ".svg", ".svg", ".svg", ".svg"], (
+        "andere bestanden in _static/plink: kloppen de README en de bronnenpagina nog?"
+    )
+    for path, needles in (
+        (ROOT / "README.md", ("geen van beide licenties", "`book/_static/plink/`")),
+        (SOURCES, ("valt **niet** onder die licenties",)),
+    ):
+        found = [p for p in read(path).split("\n\n") if "huisstijl van Plink Labs" in p]
+        assert len(found) == 1, f"{path.name}: geen alinea over de huisstijl van Plink Labs"
+        text = words(found[0])
+        for needle in ("logo's", "`tokens.css`", "Alle rechten blijven voorbehouden", *needles):
+            assert needle in text, f"{path.name} mist {needle!r}"
+    assert "Alle rechten voorbehouden" in read(STATIC / "plink" / "tokens.css")[:400]
+
+
 def test_code_license_is_mit() -> None:
     text = words(read(ROOT / "LICENSE-CODE"))
     assert text.startswith("MIT License Copyright (c) 2025-2026 yvan vander sanden Permission is hereby granted")

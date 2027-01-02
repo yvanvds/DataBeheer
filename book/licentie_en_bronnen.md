@@ -11,6 +11,8 @@ De cursus Databeheer is gemaakt door yvan vander sanden. De lessen, de overhorin
 
 De eigen code van de site, zoals de SQL-editor, valt onder de [MIT-licentie](https://github.com/yvanvds/DataBeheer/blob/main/LICENSE-CODE). De [README](https://github.com/yvanvds/DataBeheer#licentie-en-bronvermelding) zegt precies welke bestanden dat zijn.
 
+De huisstijl van Plink Labs valt **niet** onder die licenties: de logo's en het stijlbestand `tokens.css`, met de kleuren en de lettergroottes. Alle rechten blijven voorbehouden. Publiceer je een eigen versie van de cursus, vervang ze dan door een eigen logo en eigen stijl.
+
 Vroeger viel de cursus onder CC BY 4.0. Voor de versies die toen gepubliceerd zijn, blijft die licentie gelden.
 
 ## Materiaal van anderen
