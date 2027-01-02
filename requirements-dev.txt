@@ -8,3 +8,4 @@
 -r requirements.txt
 pytest
 playwright
+openpyxl   # tests/test_powerbi_lessen.py leest de Excel-bestanden van scripts/generate_powerbi_assets.py

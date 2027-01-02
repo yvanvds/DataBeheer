@@ -38,6 +38,11 @@ parts:
       - file: chapters/BIG_DATA/01b_Onderzoekscompetenties
       - file: chapters/BIG_DATA/01c_Kritisch_werken_met_AI
     - file: chapters/BIG_DATA/02_Power_BI
+      sections:
+      - file: chapters/BIG_DATA/02a_Kennismaken_en_importeren
+      - file: chapters/BIG_DATA/02b_Data_juist_zetten
+      # Blijft staan tot de lessen 2.3 tot 2.6 er zijn (issues #100, #101 en #102).
+      - file: chapters/BIG_DATA/02c_Rapport_en_challenges
     - file: chapters/BIG_DATA/03_Onderzoeksopdracht
       title: "3. Onderzoeksopdracht: werkloosheid"
     - file: chapters/BIG_DATA/04_Liegen_met_grafieken
