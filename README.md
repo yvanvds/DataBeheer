@@ -73,7 +73,11 @@ zodat anderen er evenveel mee mogen als jij. De citatiegegevens staan in
 Tot december 2026 viel de cursus onder CC BY 4.0. Die licentie kan niet worden
 ingetrokken: wat toen gepubliceerd is, blijft onder CC BY 4.0 beschikbaar.
 
-**Materiaal van anderen** valt onder geen van beide licenties. Dat zijn onder meer
+**De huisstijl van Plink Labs** valt onder geen van beide licenties: de logo's en
+`tokens.css` in `book/_static/plink/`. Alle rechten blijven voorbehouden. Publiceer je
+een eigen versie van de cursus, vervang ze dan door een eigen logo en eigen stijl.
+
+**Materiaal van anderen** valt ook onder geen van beide licenties. Dat zijn onder meer
 AdventureWorks van Microsoft en de bibliotheken en lettertypes in de submappen van
 `book/_static/`. De bronnenlijst staat op de site onder
 [Licentie en bronnen](https://yvanvds.github.io/DataBeheer/main/licentie_en_bronnen.html)
