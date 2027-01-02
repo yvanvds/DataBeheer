@@ -35,6 +35,7 @@ Het materiaal hieronder valt **niet** onder de licentie van de cursus. Elk onder
 | Lettertype [Space Mono](https://github.com/googlefonts/spacemono) | The Space Mono Project Authors | SIL OFL 1.1, <a href="_static/fonts/OFL-SpaceMono.txt">licentietekst</a> |
 | [TeachBooks-template](https://github.com/TeachBooks/template), de basis van de repository | de auteurs van TeachBooks; de TU Delft doet [afstand van haar auteursrecht](https://github.com/yvanvds/DataBeheer/blob/main/WAIVER) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.nl) |
 | [Iconen CC, BY en SA](https://creativecommons.org/mission/downloads/) onderaan elke pagina | Creative Commons | merken, gebruikt volgens het [merkenbeleid](https://creativecommons.org/policies/) |
+| Schermafbeeldingen van [Power BI Desktop](https://www.microsoft.com/power-platform/products/power-bi/desktop) in de lessen over Power BI | Microsoft Corporation | auteursrecht en merken van Microsoft, getoond als illustratie bij de les |
 | [Cijfers van Eurostat](https://ec.europa.eu/eurostat) in de lessen over big data; de dataset staat er telkens bij | Europese Unie | [hergebruik mag met bronvermelding](https://ec.europa.eu/eurostat/web/main/help/copyright-notice) |
 
 ## Bouwsoftware

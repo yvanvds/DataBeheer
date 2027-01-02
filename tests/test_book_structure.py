@@ -189,7 +189,9 @@ COMPETENCIES = {
 COMPETENCY_LEVELS = ("begeleid", "deels zelfstandig", "zelfstandig")
 COMPETENCY_BOX = "Onderzoekscompetenties in dit hoofdstuk"
 RUBRIC_LEVELS = ("Nog niet", "Op weg", "Beheerst")
-# Hoofdstuknummer in de opbouwtabel -> pagina die het kader draagt.
+# Hoofdstuknummer in de opbouwtabel -> pagina die het kader draagt. Hoofdstuk 2 is
+# sinds issue #99 een overzichtspagina met de lessen als secties; het kader staat op
+# het overzicht. De lessen zelf staan in tests/test_powerbi_lessen.py.
 FRAMED_CHAPTERS = {
     2: "chapters/BIG_DATA/02_Power_BI",
     3: "chapters/BIG_DATA/03_Onderzoeksopdracht",
@@ -1202,7 +1204,7 @@ def test_join_model_solutions_use_join_and_return_rows_on_webshop_db() -> None:
 # de tabelnaam daarom voluit. Kolomaliassen (`AS klant`) blijven gewoon.
 ALIAS_CHAPTERS = [
     JOIN_CHAPTER,
-    "chapters/BIG_DATA/02_Power_BI",
+    "chapters/BIG_DATA/02a_Kennismaken_en_importeren",  # de query stond tot issue #99 in 02_Power_BI
     FIRST_ERD,
     "chapters/ERD/02_normalisatie",
     "chapters/ERD/05_de_cafetaria",

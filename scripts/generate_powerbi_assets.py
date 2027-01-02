@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genereert het lesmateriaal voor het Power BI-introductiehoofdstuk (issue #8).
+"""Genereert het lesmateriaal voor het Power BI-hoofdstuk (issues #8 en #99).
 
 Gebruik:
     python scripts/generate_powerbi_assets.py
@@ -15,7 +15,13 @@ Output:
     Excel-export van de webshop: tabblad "Verkopen" (een platte tabel met alle
     orderregels van niet-geannuleerde bestellingen) en tabblad "Voorraad"
     (de productcatalogus met voorraad). Dit is het bestand dat leerlingen
-    downloaden voor de klassikale les en de nabouw-challenges.
+    downloaden voor les 2.1 en voor de nabouw-challenges.
+- book/_static/excel/webshop_verkopen_slordig.xlsx
+    Dezelfde verkopen, met opzet slordig geexporteerd: een titel boven de
+    tabel, onduidelijke kolomnamen, getallen en datums als tekst, een punt als
+    decimaalteken, lege rijen, ":" voor een ontbrekend aantal en twee steden
+    die soms fout gespeld zijn. Leerlingen zetten dat in les 2.2 recht in
+    Power Query en vinden dan dezelfde omzet als in het propere bestand.
 - book/figures/powerbi_challenge1.svg
 - book/figures/powerbi_challenge2.svg
 - book/figures/powerbi_challenge3.svg
@@ -23,23 +29,36 @@ Output:
     cijfers in de afbeeldingen komen rechtstreeks uit de database, zodat
     leerlingen hun eigen resultaat exact kunnen controleren.
 
-Onderaan staan asserts die de controlegetallen uit het hoofdstuk
-(book/chapters/BIG_DATA/02_Power_BI.ipynb) bewaken: verander de data, en de
-asserts vertellen je welke getallen in de tekst moeten worden aangepast.
+De screenshots van Power BI zelf (book/figures/powerbi_*.jpg) komen niet uit
+dit script: die zijn met de hand gemaakt in Power BI Desktop.
+
+Onderaan staan asserts die de controlegetallen uit de lessen
+(book/chapters/BIG_DATA/02a_, 02b_ en 02c_*.ipynb) bewaken: verander de data,
+en de asserts vertellen je welke getallen in de tekst moeten worden aangepast.
 """
 
+import re
 import sqlite3
 from datetime import date, datetime
+from io import BytesIO
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "book" / "_static" / "db" / "webshop.db"
 XLSX_PATH = ROOT / "book" / "_static" / "excel" / "webshop_verkopen.xlsx"
+SLORDIG_PATH = XLSX_PATH.with_name("webshop_verkopen_slordig.xlsx")
 FIG_DIR = ROOT / "book" / "figures"
+
+# De slordige export van les 2.2: onduidelijke kolomnamen, en om de zoveel
+# regels een lege rij.
+SLORDIGE_KOLOMMEN = ["best_nr", "dat", "jr", "mnd", "klant", "stad", "cat",
+                     "prod", "aant", "ehp", "bedr"]
+LEGE_RIJ_OM_DE = 250
 
 # Standaardkleuren van Power BI (het thema dat leerlingen te zien krijgen).
 PALETTE = ["#118DFF", "#12239E", "#E66C37", "#6B007B", "#E044A7",
@@ -65,6 +84,22 @@ EXPECTED = {
     "bestellingen_2024": 989,
     "omzet_dec_2024": 98334.52,
     "top_product_2024": ("Cable Kit USB-C", 315),
+}
+
+# Controlegetallen van les 2.2: wat leerlingen in het slordige bestand zien,
+# en wat er na het opkuisen moet staan.
+EXPECTED_SLORDIG = {
+    "orderregels": 6355,
+    "lege_rijen": 25,
+    "rijen_met_lege": 6380,
+    "omzet_punt_weg": 112834539,    # de punt genegeerd: honderd keer te veel
+    "omzet": 1128345.39,            # zelfde als in het propere bestand
+    "aantal_ontbreekt": 40,
+    "stuks_zonder_ontbrekende": 10558,
+    "omzet_antwerpn": 33445.91,
+    "omzet_antwerpen_fout": 186738.60,
+    "omzet_antwerpen": 220184.51,
+    "omzet_gent": 122088.29,        # "Gent" en "gent" samen
 }
 
 
@@ -143,7 +178,7 @@ def write_xlsx(verkopen, voorraad):
         ws.append([oid, d, d.year, d.month, klant, stad, cat, prod,
                    qty, price, bedrag])
     for row in ws.iter_rows(min_row=2, min_col=2, max_col=2):
-        row[0].number_format = "DD/MM/YYYY"
+        row[0].number_format = "dd/mm/yyyy"
     for col in ("J", "K"):
         for row in ws.iter_rows(min_row=2, min_col=ws[f"{col}1"].column,
                                 max_col=ws[f"{col}1"].column):
@@ -165,13 +200,71 @@ def write_xlsx(verkopen, voorraad):
         ws2.column_dimensions[get_column_letter(i)].width = w
     ws2.freeze_panes = "A2"
 
-    # Vaste tijdstempels zodat de output byte-voor-byte reproduceerbaar is.
+    save_xlsx(wb, XLSX_PATH)
+
+
+def slordige_rijen(verkopen):
+    """De orderregels zoals ze in de slordige export staan, met per regel de
+    fouten die leerlingen in les 2.2 rechtzetten. De plaats van elke fout
+    hangt alleen af van het regelnummer: geen randomness."""
+    rijen = []
+    for i, (oid, odate, klant, stad, cat, prod, qty, price, bedrag) in \
+            enumerate(verkopen):
+        jaar, maand, dag = odate.split("-")
+        if stad == "Gent" and i % 3 == 0:
+            stad = "gent"
+        elif stad == "Antwerpen" and i % 7 == 0:
+            stad = "Antwerpn"
+        rijen.append([
+            oid,
+            f"{dag}/{maand}/{jaar}",                # datum als tekst
+            int(jaar), int(maand), klant, stad, cat, prod,
+            ":" if i % 160 == 20 else str(qty),     # ":" = onbekend, zoals Eurostat
+            f"{price:.2f}", f"{bedrag:.2f}",        # tekst, punt als decimaalteken
+        ])
+    return rijen
+
+
+def write_slordig_xlsx(verkopen):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Export"
+    ws.append(["Export webshop, verkopen van 2023 tot en met 2025"])
+    ws.append(["Gemaakt op 5 januari 2026"])
+    ws.append([])
+    ws.append(SLORDIGE_KOLOMMEN)
+    for i, rij in enumerate(slordige_rijen(verkopen)):
+        if i and i % LEGE_RIJ_OM_DE == 0:
+            ws.append([])
+        ws.append(rij)
+    save_xlsx(wb, SLORDIG_PATH)
+
+
+def save_xlsx(wb, path):
+    """Bewaart een werkmap zo dat Power BI de datums herkent en elke run exact
+    dezelfde bytes geeft.
+
+    openpyxl schrijft bij elk getal het celtype t="n" uit. Dat mag, maar Power
+    BI kijkt dan niet meer naar de celopmaak en leest een datum als een getal
+    (44927 in plaats van 1/01/2023). Excel laat dat attribuut zelf weg, dus
+    wij ook (issue #99)."""
     fixed = datetime(2026, 1, 1)
     wb.properties.created = fixed
     wb.properties.modified = fixed
-
-    XLSX_PATH.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(XLSX_PATH)
+    buffer = BytesIO()
+    wb.save(buffer)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with ZipFile(buffer) as bron, ZipFile(path, "w", ZIP_DEFLATED) as doel:
+        for naam in bron.namelist():
+            inhoud = bron.read(naam)
+            if naam.startswith("xl/worksheets/"):
+                inhoud = inhoud.replace(b' t="n"', b"")
+            if naam == "docProps/core.xml":  # wb.save() zet hier de tijd van nu
+                inhoud = re.sub(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ",
+                                b"2026-01-01T00:00:00Z", inhoud)
+            info = ZipInfo(naam, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = ZIP_DEFLATED
+            doel.writestr(info, inhoud)
 
 
 # ---------------------------------------------------------------------------
@@ -215,7 +308,9 @@ class Svg:
 
     def save(self, path: Path):
         self.add("</svg>")
-        path.write_text("\n".join(self.parts) + "\n", encoding="utf-8")
+        # LF, ook op Windows (zie .gitattributes, issue #56).
+        path.write_text("\n".join(self.parts) + "\n", encoding="utf-8",
+                        newline="\n")
 
 
 def visual_card(svg, x, y, w, h, title=None):
@@ -547,15 +642,61 @@ def verify(agg, verkopen):
     print(f"    bestand: {XLSX_PATH} ({XLSX_PATH.stat().st_size / 1024:.0f} KiB)")
 
 
+def verify_slordig(verkopen):
+    """Leest het slordige bestand terug, kuist het op zoals leerlingen dat in
+    les 2.2 doen, en controleert dat de omzet die van het propere bestand is."""
+    ws = load_workbook(SLORDIG_PATH, read_only=True)["Export"]
+    alles = [list(r) for r in ws.iter_rows(values_only=True)]
+    assert alles[3] == SLORDIGE_KOLOMMEN, alles[3]
+    data = alles[4:]
+    rijen = [r for r in data if any(v is not None for v in r)]
+    kol = {naam: i for i, naam in enumerate(SLORDIGE_KOLOMMEN)}
+
+    def som(naam, selectie, lees):
+        return round(sum(lees(r[kol[naam]]) for r in selectie), 2)
+
+    def stad(*namen):
+        return [r for r in rijen if r[kol["stad"]] in namen]
+
+    bekend = [r for r in rijen if r[kol["aant"]] != ":"]
+    gevonden = {
+        "orderregels": len(rijen),
+        "lege_rijen": len(data) - len(rijen),
+        "rijen_met_lege": len(data),
+        "omzet_punt_weg": som("bedr", rijen, lambda v: int(v.replace(".", ""))),
+        "omzet": som("bedr", rijen, float),
+        "aantal_ontbreekt": len(rijen) - len(bekend),
+        "stuks_zonder_ontbrekende": som("aant", bekend, int),
+        "omzet_antwerpn": som("bedr", stad("Antwerpn"), float),
+        "omzet_antwerpen_fout": som("bedr", stad("Antwerpen"), float),
+        "omzet_antwerpen": som("bedr", stad("Antwerpen", "Antwerpn"), float),
+        "omzet_gent": som("bedr", stad("Gent", "gent"), float),
+    }
+    assert gevonden == EXPECTED_SLORDIG, gevonden
+    assert gevonden["omzet"] == EXPECTED["omzet_totaal"]
+    for kolom in ("dat", "aant", "ehp", "bedr"):  # allemaal tekst
+        assert all(isinstance(r[kol[kolom]], str) for r in rijen), kolom
+
+    # Een ontbrekend aantal is terug te rekenen: Regelbedrag / Eenheidsprijs.
+    for r, (*_, qty, _price, _bedrag) in zip(rijen, verkopen, strict=True):
+        assert round(float(r[kol["bedr"]]) / float(r[kol["ehp"]])) == qty, r
+
+    print(f"OK: {gevonden['orderregels']} slordige regels, na opkuisen "
+          f"{nl_eur(gevonden['omzet'])}")
+    print(f"    bestand: {SLORDIG_PATH} ({SLORDIG_PATH.stat().st_size / 1024:.0f} KiB)")
+
+
 def main():
     verkopen, voorraad = fetch_data()
     agg = aggregate(verkopen, voorraad)
     write_xlsx(verkopen, voorraad)
+    write_slordig_xlsx(verkopen)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     challenge1(agg)
     challenge2(agg)
     challenge3(agg)
     verify(agg, verkopen)
+    verify_slordig(verkopen)
 
 
 if __name__ == "__main__":

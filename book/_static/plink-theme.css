@@ -196,3 +196,11 @@ div.cell details.above-input > summary {
 :focus-visible {
   outline-color: var(--plink-focus-ring);
 }
+
+/* Schermafbeeldingen ({image} met :class: dark-light, zodat ze in dark mode
+   niet omgekeerd worden) staan niet in een alinea en krijgen daarom zelf de
+   witruimte eronder (issue #99). */
+.bd-article img.dark-light {
+  display: block;
+  margin-bottom: 1.15rem;
+}
